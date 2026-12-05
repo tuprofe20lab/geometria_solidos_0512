@@ -236,14 +236,6 @@
                     gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
                     osc.start(now);
                     osc.stop(now + 0.1);
-                } else if (type === 'hover') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(660, now);
-                    osc.frequency.exponentialRampToValueAtTime(780, now + 0.05);
-                    gain.gain.setValueAtTime(0.06, now);
-                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.05);
-                    osc.start(now);
-                    osc.stop(now + 0.05);
                 } else if (type === 'pop-reverse') {
                     osc.type = 'triangle';
                     osc.frequency.setValueAtTime(640, now);
@@ -289,27 +281,14 @@
         };
 
         // =========================================================================
-        // 3b. ROBOT ASISTENTE
+        // 3. ROBOT ASISTENTE Y KATEX
         // =========================================================================
         const RobotAssistant = ({ step, maxSteps, isHighlighting }) => {
             const isFinalStep = step >= maxSteps;
             const isThinking = step === maxSteps - 1 && maxSteps > 1;
-
-            const getContainerAnim = () => {
-                if (isFinalStep) return 'animate-robotJump';
-                if (isThinking) return 'animate-robotThinkTilt';
-                return 'animate-robotFloat';
-            };
-            const getArmLAnim = () => {
-                if (isFinalStep) return 'rotate-[150deg] animate-pulse';
-                if (step > 0 || isHighlighting) return 'animate-robotTalkArmL';
-                return 'rotate-45';
-            };
-            const getArmRAnim = () => {
-                if (isFinalStep) return '-rotate-[150deg] animate-pulse';
-                if (step > 0 || isHighlighting) return 'animate-robotTalkArmR';
-                return '-rotate-45';
-            };
+            const getContainerAnim = () => isFinalStep ? 'animate-robotJump' : isThinking ? 'animate-robotThinkTilt' : 'animate-robotFloat';
+            const getArmLAnim = () => isFinalStep ? 'rotate-[150deg] animate-pulse' : (step > 0 || isHighlighting) ? 'animate-robotTalkArmL' : 'rotate-45';
+            const getArmRAnim = () => isFinalStep ? '-rotate-[150deg] animate-pulse' : (step > 0 || isHighlighting) ? 'animate-robotTalkArmR' : '-rotate-45';
             const getEyes = () => {
                 if (isFinalStep) return <div className="w-full flex justify-between px-1"><div className="w-2.5 h-1.5 bg-emerald-400 rounded-t-full mt-0.5"></div><div className="w-2.5 h-1.5 bg-emerald-400 rounded-t-full mt-0.5"></div></div>;
                 if (isHighlighting) return <div className="w-full flex justify-between px-1"><div className="w-2.5 h-2.5 bg-yellow-300 rounded-full animate-ping"></div><div className="w-2.5 h-2.5 bg-yellow-300 rounded-full animate-ping"></div></div>;
@@ -321,7 +300,6 @@
                 if (step === 0 && !isHighlighting) return <div className="w-3 h-1 bg-cyan-300 rounded-full mt-1"></div>;
                 return <div className="w-2.5 h-2.5 bg-rose-400 rounded-full mt-1 animate-ping"></div>;
             };
-
             return (
                 <div className={`relative flex flex-col items-center drop-shadow-xl select-none ${getContainerAnim()}`}>
                     <div className="relative z-0 flex flex-col items-center translate-y-1">
@@ -340,9 +318,6 @@
             );
         };
 
-        // =========================================================================
-        // 3. KATEX: fórmulas en bloque e inline + texto enriquecido con $…$ y **…**
-        // =========================================================================
         const KT_OPTS = { throwOnError: false, strict: false, trust: true };
         const Tex = memo(({ tex, className = '', block = false, wrap = true }) => {
             const ref = useRef(null);
@@ -358,19 +333,10 @@
                 ? <span key={i} className={mathClass}><Tex tex={seg} /></span>
                 : seg.split('**').map((p, j) => j % 2 ? <strong key={i + '-' + j} className={`font-black ${hl}`}>{p}</strong> : <span key={i + '-' + j}>{p}</span>))}</>
         );
-
-        const NB = '\u00A0';
-        const fmt = (x, dec = 0) => {
-            const s = Number(x).toFixed(dec);
-            let [ent, frac] = s.split('.');
-            const neg = ent.startsWith('-'); if (neg) ent = ent.slice(1);
-            if (ent.length > 3) ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, NB);
-            return (neg ? '-' : '') + ent + (frac ? ',' + frac : '');
-        };
         const sfx = (t) => { AudioController.init(); AudioController.play(t); };
 
         // =========================================================================
-        // 4. PIZARRA DIGITAL (lápiz con Shift, resaltador con fade a 2s, borrador, limpiar, deshacer)
+        // 4. PIZARRA DIGITAL (LÁPIZ CON SHIFT + RESALTADOR CON FADE DE 2S)
         // =========================================================================
         const PEN_COLORS = [
             { name: 'Rojo', hex: '#ef4444' }, { name: 'Azul', hex: '#2563eb' }, { name: 'Verde', hex: '#16a34a' },
@@ -410,7 +376,6 @@
                 return () => { if (raf) cancelAnimationFrame(raf); ro.disconnect(); };
             }, []);
 
-            // Shift: convierte el trazo activo en una recta horizontal, vertical o diagonal de 45°.
             const straightPoints = (raw) => {
                 if (raw.length < 2) return raw;
                 const a = raw[0], b = raw[raw.length - 1];
@@ -420,8 +385,6 @@
                 return [a, { x: a.x + distance * Math.cos(angle), y: a.y + distance * Math.sin(angle) }];
             };
 
-            // Los trazos del resaltador son temporales e independientes del lápiz.
-            // Cada trazo se desvanece por completo 2 segundos después de soltarlo.
             const drawHighlights = () => {
                 const cv = highlightRef.current;
                 if (!cv) return;
@@ -558,11 +521,11 @@
                     <button onClick={clear} title="Limpiar la pizarra" className={tb(false) + ' !text-rose-600 !border-rose-300'}>🗑️ <span className="hidden min-[420px]:inline">Limpiar</span></button>
                     {(tool === 'pen' || tool === 'hl') && (
                         <div className="flex items-center gap-2 px-2 py-1 bg-slate-100 rounded-xl border border-slate-300 text-slate-800" aria-label="Control de grosor">
-                            <label htmlFor="stroke-width" className="text-xs font-black whitespace-nowrap">Grosor {tool === 'pen' ? 'lápiz' : 'resaltador'}</label>
+                            <label htmlFor="stroke-width" className="text-xs font-black whitespace-nowrap">Grosor</label>
                             <input id="stroke-width" type="range" min={tool === 'pen' ? 2 : 10} max={tool === 'pen' ? 24 : 60} step="1"
                                 value={tool === 'pen' ? penWidth : highlightWidth}
                                 onChange={e => tool === 'pen' ? setPenWidth(Number(e.target.value)) : setHighlightWidth(Number(e.target.value))}
-                                className="w-24 sm:w-32 accent-indigo-600" aria-valuetext={`${tool === 'pen' ? penWidth : highlightWidth} píxeles`} />
+                                className="w-20 sm:w-28 accent-indigo-600" />
                             <span className="text-xs font-black tabular-nums min-w-[2.5rem] text-center">{tool === 'pen' ? penWidth : highlightWidth}px</span>
                         </div>
                     )}
@@ -588,15 +551,15 @@
         };
 
         // =========================================================================
-        // 5. DECORADOS Y PIEZAS DE INTERFAZ (DISEÑO NEÓN TUPROFE20 LAB)
+        // 5. DECORADOS Y PIEZAS DE INTERFAZ
         // =========================================================================
         const FloatingBackground = memo(() => {
-            const symbols = ['A_T = \\pi r(r+g)', '2\\pi r(r+h)', '4\\pi r^2', '360^\\circ', 'g', 'r', 'h', 'A_T', '\\pi', 'A_L = \\pi r g', 'A_B = \\pi r^2', '2\\pi r h'];
+            const symbols = ['A_T = \\pi r(r + g)', 'A_T = 2\\pi r(r + h)', 'A_T = 4\\pi r^2', 'A_L = \\pi r g', 'A_B = \\pi r^2', '360^\\circ', 'r', 'h', 'g', '\\pi', '24\\pi', '288\\pi', '324\\pi', '600\\pi'];
             const colors = ['#00f0ff', '#ff3df2', '#c6ff00', '#ffe600', '#ff8a00', '#b14bff'];
             const els = Array.from({ length: 20 }).map((_, i) => ({
                 id: i, symbol: symbols[i % symbols.length], color: colors[i % colors.length],
-                left: `${(i * 4.9 + 2) % 96}%`, dur: `${14 + (i % 7) * 2.3}s`, delay: `-${(i * 1.7) % 22}s`,
-                size: `${1.05 + (i % 4) * 0.42}rem`, op: 0.16 + (i % 3) * 0.05
+                left: `${(i * 5 + 2) % 96}%`, dur: `${15 + (i % 7) * 2.3}s`, delay: `-${(i * 1.8) % 22}s`,
+                size: `${1.05 + (i % 4) * 0.4}rem`, op: 0.16 + (i % 3) * 0.05
             }));
             return (
                 <div className="fixed inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
@@ -665,132 +628,59 @@
         // 6. DATOS DE LOS 4 EJERCICIOS DE GEOMETRÍA DEL ESPACIO
         // =========================================================================
         const R = String.raw;
-
         const EXERCISES = [
             {
-                id: 1, letter: 'a', emoji: '🍦', color: '#00c8ff', tag: 'a. Cono de revolución', short: 'Cono (r=3, h=4, g=5)', kind: 'cone',
-                p: { r: 3, h: 4, g: 5, unit: 'u' },
-                ans: { k: 24, unit: 'u', approx: '75{,}40' },
-                stmt: 'Calcula el área total del siguiente cono de revolución (radio $r = 3\\text{ u}$, altura $h = 4\\text{ u}$, generatriz $g = 5\\text{ u}$).',
+                id: 1, letter: 'a', emoji: '🍦', color: '#00c8ff', tag: 'Cono de revolución', short: 'Cono (r=3, g=5)', kind: 'cone',
+                ans: { k: 24, unit: 'u' },
+                stmt: 'Calcula el área total del cono mostrado, cuya base tiene radio $r = 3\\text{ u}$, altura $h = 4\\text{ u}$ y generatriz $g = 5\\text{ u}$.',
                 preview: R`r = 3,\ g = 5 \Rightarrow A_T = \pi r(r + g)`,
                 steps: [
-                    {
-                        t: 'Identificar los elementos del cono',
-                        tex: [R`r = 3\text{ u},\quad h = 4\text{ u},\quad g = 5\text{ u}`],
-                        say: R`Observa el cono: su **radio** de la base es $r = 3\text{ u}$, su **altura** es $h = 4\text{ u}$ y su **generatriz** mide $g = 5\text{ u}$. ¡Nota que $(3, 4, 5)$ forman un triángulo rectángulo!`
-                    },
-                    {
-                        t: 'Fórmula del área total del cono',
-                        tex: [R`A_T = A_L + A_B = \pi r g + \pi r^2`, R`A_T = \pi r(r + g)`],
-                        say: R`El área total es la suma del área lateral ($\pi r g$) y el área de la base circular ($\pi r^2$). Pulsa **«Desplegar superficie»** para verlo abierto.`
-                    },
-                    {
-                        t: 'Sustituir los datos',
-                        tex: [R`A_T = \pi(3)(3 + 5)`, R`A_T = 3\pi(8)`],
-                        say: R`Reemplazamos $r = 3$ y $g = 5$ en la fórmula: primero sumamos dentro del paréntesis $3 + 5 = 8$.`
-                    },
-                    {
-                        t: 'Respuesta',
-                        final: true,
-                        tex: [R`A_T = 24\pi\ \text{u}^2`],
-                        say: R`¡Excelente! Multiplicamos $3\pi \times 8 = 24\pi$. El área total del cono es $24\pi\ \text{u}^2$. 🎉`
-                    }
+                    { t: 'Identificamos los elementos del cono', tex: [R`r = 3\text{ u},\quad h = 4\text{ u},\quad g = 5\text{ u}`], say: R`Observa el cono: el radio de la base es $r = 3\text{ u}$ y la generatriz inclinada es $g = 5\text{ u}$.` },
+                    { t: 'Fórmula del área total del cono', tex: [R`A_T = A_L + A_B = \pi r g + \pi r^2`, R`A_T = \pi r(r + g)`], say: R`El área total suma el **área lateral** ($\pi r g$) más el **círculo base** ($\pi r^2$). Factorizando: $A_T = \pi r(r + g)$.` },
+                    { t: 'Reemplazamos los valores', tex: [R`A_T = \pi (3)(3 + 5)`], say: R`Sustituimos $r = 3$ y $g = 5$ en la fórmula. ¡Puedes arrastrar el cono para verlo desde cualquier ángulo!` },
+                    { t: 'Respuesta final', final: true, tex: [R`A_T = 3\pi (8) = 24\pi\ \text{u}^2`], say: R`¡Excelente! Multiplicamos $3\pi \times 8$ y obtenemos $A_T = 24\pi\ \text{u}^2$. 🎉` }
                 ]
             },
             {
-                id: 2, letter: 'b', emoji: '🥫', color: '#ff3df2', tag: 'b. Cilindro de revolución', short: 'Cilindro (r=8, h=10)', kind: 'cyl',
-                p: { r: 8, h: 10, unit: 'u' },
-                ans: { k: 288, unit: 'u', approx: '904{,}78' },
-                stmt: 'Calcula el área total del sólido generado al girar $360^\\circ$ el rectángulo mostrado (base $r = 8\\text{ u}$, altura $h = 10\\text{ u}$).',
+                id: 2, letter: 'b', emoji: '🥫', color: '#ff3df2', tag: 'Cilindro de revolución', short: 'Cilindro (r=8, h=10)', kind: 'cyl',
+                ans: { k: 288, unit: 'u' },
+                stmt: 'Calcula el área total del sólido generado al girar $360^\\circ$ el rectángulo de base $8\\text{ u}$ y altura $10\\text{ u}$ alrededor del eje mostrado.',
                 preview: R`r = 8,\ h = 10 \Rightarrow A_T = 2\pi r(r + h)`,
                 steps: [
-                    {
-                        t: 'Identificar el sólido generado',
-                        tex: [R`\text{Giro de } 360^\circ \Rightarrow \text{Cilindro de revolución}`, R`r = 8\text{ u},\quad h = 10\text{ u}`],
-                        say: R`Al girar $360^\circ$ el rectángulo alrededor de su lado vertical, ¡se genera un **cilindro** con radio $r = 8\text{ u}$ y altura $h = 10\text{ u}$! Pulsa **«Girar 360°»**.`
-                    },
-                    {
-                        t: 'Fórmula del área total del cilindro',
-                        tex: [R`A_T = A_L + 2A_B = 2\pi r h + 2\pi r^2`, R`A_T = 2\pi r(r + h)`],
-                        say: R`El cilindro tiene dos tapas circulares ($2\pi r^2$) y una cara lateral curva ($2\pi r h$). Factorizando obtenemos $A_T = 2\pi r(r + h)$.`
-                    },
-                    {
-                        t: 'Sustituir los datos',
-                        tex: [R`A_T = 2\pi(8)(8 + 10)`, R`A_T = 16\pi(18)`],
-                        say: R`Sustituimos $r = 8$ y $h = 10$: $2\pi(8) = 16\pi$ y $8 + 10 = 18$.`
-                    },
-                    {
-                        t: 'Respuesta',
-                        final: true,
-                        tex: [R`A_T = 288\pi\ \text{u}^2`],
-                        say: R`¡Genial! $16 \times 18 = 288$. El área total del cilindro es $288\pi\ \text{u}^2$. 🎉`
-                    }
+                    { t: 'Reconocemos el sólido generado', tex: [R`\text{Al girar } 360^\circ \text{ un rectángulo se forma un cilindro}`, R`r = 8\text{ u},\quad h = 10\text{ u}`], say: R`Arrastra el rectángulo con el mouse para girarlo $360^\circ$: la base $8$ es el **radio** y el lado vertical $10$ es la **altura**.` },
+                    { t: 'Fórmula del área total del cilindro', tex: [R`A_T = A_L + 2A_B = 2\pi r h + 2\pi r^2`, R`A_T = 2\pi r(r + h)`], say: R`El cilindro tiene dos bases circulares ($2\pi r^2$) y un manto rectangular ($2\pi r h$), por eso $A_T = 2\pi r(r + h)$.` },
+                    { t: 'Reemplazamos y operamos', tex: [R`A_T = 2\pi (8)(8 + 10)`, R`A_T = 16\pi (18)`], say: R`Reemplazamos $r = 8$ y $h = 10$: nos queda $16\pi \times 18$.` },
+                    { t: 'Respuesta final', final: true, tex: [R`A_T = 288\pi\ \text{u}^2`], say: R`¡Genial! El área total del cilindro es $288\pi\ \text{u}^2$. 🎉` }
                 ]
             },
             {
-                id: 3, letter: 'c', emoji: '🔮', color: '#c6ff00', tag: 'c. Esfera', short: 'Esfera (r=9)', kind: 'sphere',
-                p: { r: 9, unit: 'u' },
-                ans: { k: 324, unit: 'u', approx: '1\\,017{,}88' },
-                stmt: 'Calcula el área total de la siguiente esfera de radio $r = 9\\text{ u}$.',
+                id: 3, letter: 'c', emoji: '🔮', color: '#c6ff00', tag: 'Superficie esférica', short: 'Esfera (r=9)', kind: 'sphere',
+                ans: { k: 324, unit: 'u' },
+                stmt: 'Calcula el área total de la esfera mostrada, cuyo radio mide $r = 9\\text{ u}$.',
                 preview: R`r = 9 \Rightarrow A_T = 4\pi r^2`,
                 steps: [
-                    {
-                        t: 'Identificar el radio de la esfera',
-                        tex: [R`r = 9\text{ u}`],
-                        say: R`En la esfera, el único dato que necesitamos es su **radio**: $r = 9\text{ u}$ desde el centro hasta cualquier punto de la superficie.`
-                    },
-                    {
-                        t: 'Fórmula del área de la superficie esférica',
-                        tex: [R`A_T = 4\pi r^2`],
-                        say: R`Arquímedes descubrió que la superficie de una esfera equivale exactamente a **4 círculos máximos** ($\pi r^2$). Pulsa **«Comparar con 4 círculos»**.`
-                    },
-                    {
-                        t: 'Sustituir el radio',
-                        tex: [R`A_T = 4\pi(9)^2`, R`A_T = 4\pi(81)`],
-                        say: R`Reemplazamos $r = 9$: elevamos al cuadrado $9^2 = 81$.`
-                    },
-                    {
-                        t: 'Respuesta',
-                        final: true,
-                        tex: [R`A_T = 324\pi\ \text{u}^2`],
-                        say: R`¡Fantástico! $4 \times 81 = 324$. El área total de la esfera es $324\pi\ \text{u}^2$. 🎉`
-                    }
+                    { t: 'Dato del sólido', tex: [R`\text{Radio de la esfera: } r = 9\text{ u}`], say: R`En una esfera basta conocer su **radio** $r = 9\text{ u}$ para determinar toda su superficie.` },
+                    { t: 'Fórmula del área de la esfera', tex: [R`A_T = 4\pi r^2`], say: R`La superficie esférica equivale exactamente a **4 círculos máximos** del mismo radio: $A_T = 4\pi r^2$.` },
+                    { t: 'Reemplazamos el radio', tex: [R`A_T = 4\pi (9)^2 = 4\pi (81)`], say: R`Elevamos $9^2 = 81$ y multiplicamos por $4\pi$.` },
+                    { t: 'Respuesta final', final: true, tex: [R`A_T = 324\pi\ \text{u}^2`], say: R`¡Perfecto! El área total de la esfera es $324\pi\ \text{u}^2$. 🎉` }
                 ]
             },
             {
-                id: 4, letter: 'd', emoji: '📐', color: '#ffb800', tag: 'd. Cono por rotación', short: 'Triángulo 360° (r=15, g=25)', kind: 'triCone',
-                p: { r: 15, g: 25, h: 20, unit: 'u' },
-                ans: { k: 600, unit: 'u', approx: '1\\,884{,}96' },
-                stmt: 'Calcula el área total del sólido generado al girar $360^\\circ$ el triángulo rectángulo mostrado (cateto base $r = 15\\text{ u}$, hipotenusa $g = 25\\text{ u}$).',
+                id: 4, letter: 'd', emoji: '📐', color: '#ffb800', tag: 'Cono generado por rotación', short: 'Triángulo 360° (r=15, g=25)', kind: 'triCone',
+                ans: { k: 600, unit: 'u' },
+                stmt: 'Calcula el área total del sólido generado al girar $360^\\circ$ el triángulo rectángulo de cateto base $15\\text{ u}$ e hipotenusa $25\\text{ u}$ alrededor de su cateto vertical.',
                 preview: R`r = 15,\ g = 25 \Rightarrow A_T = \pi r(r + g)`,
                 steps: [
-                    {
-                        t: 'Identificar el sólido generado',
-                        tex: [R`\text{Giro de } 360^\circ \Rightarrow \text{Cono de revolución}`, R`r = 15\text{ u},\quad g = 25\text{ u}`],
-                        say: R`Al girar $360^\circ$ un triángulo rectángulo sobre un cateto, se forma un **cono**: el cateto base es el **radio** ($r = 15\text{ u}$) y la hipotenusa es la **generatriz** ($g = 25\text{ u}$). ¡Pulsa **«Girar 360°»**!`
-                    },
-                    {
-                        t: 'Fórmula del área total del cono',
-                        tex: [R`A_T = \pi r(r + g)`],
-                        say: R`Como es un cono de revolución, aplicamos la fórmula $A_T = \pi r(r + g)$. ¡Ni siquiera necesitamos calcular la altura $h = 20$!`
-                    },
-                    {
-                        t: 'Sustituir los datos',
-                        tex: [R`A_T = \pi(15)(15 + 25)`, R`A_T = 15\pi(40)`],
-                        say: R`Sustituimos $r = 15$ y $g = 25$: sumamos $15 + 25 = 40$.`
-                    },
-                    {
-                        t: 'Respuesta',
-                        final: true,
-                        tex: [R`A_T = 600\pi\ \text{u}^2`],
-                        say: R`¡Lo lograste! $15 \times 40 = 600$. El área total del sólido es $600\pi\ \text{u}^2$. 🎉`
-                    }
+                    { t: 'Reconocemos el sólido generado', tex: [R`\text{Al girar } 360^\circ \text{ un triángulo rectángulo se forma un cono}`, R`r = 15\text{ u},\quad g = 25\text{ u}`], say: R`Arrastra el triángulo con el mouse para girarlo $360^\circ$: el cateto horizontal $15$ es el **radio** y la hipotenusa $25$ es la **generatriz**.` },
+                    { t: 'Fórmula del área total del cono', tex: [R`A_T = \pi r(r + g)`], say: R`Aplicamos nuevamente la fórmula del área total del cono: $A_T = \pi r(r + g)$.` },
+                    { t: 'Reemplazamos y sumamos', tex: [R`A_T = \pi (15)(15 + 25)`, R`A_T = 15\pi (40)`], say: R`Sustituimos $r = 15$ y $g = 25$: dentro del paréntesis obtenemos $15 + 25 = 40$.` },
+                    { t: 'Respuesta final', final: true, tex: [R`A_T = 600\pi\ \text{u}^2`], say: R`¡Bravo! Multiplicamos $15\pi \times 40$ y obtenemos $A_T = 600\pi\ \text{u}^2$. 🎉` }
                 ]
             }
         ];
 
         // =========================================================================
-        // 7. GRÁFICOS GEOMÉTRICOS DINÁMICOS (SVG exacto, sincronizado con los pasos)
+        // 7. GRÁFICOS GEOMÉTRICOS DINÁMICOS (Motor 3D interactivo con arrastre)
         // =========================================================================
         const SceneWrap = ({ children, className = '' }) => <div className={`scene-h relative flex flex-col gap-2 sm:gap-2.5 min-h-0 ${className}`}>{children}</div>;
         const Panel = ({ children, className = '' }) => <div className={`rounded-2xl bg-white border-2 border-slate-200 shadow-sm p-2 sm:p-2.5 ${className}`}>{children}</div>;
@@ -807,6 +697,60 @@
         const NEON = { cyan: '#00b8f0', mag: '#ff2e93', yel: '#ffd000', em: '#10b981', cor: '#ff6b4a', vio: '#7c3aed', ink: '#1e1b4b', org: '#ff9a00' };
         const INK = { '#00c8ff': '#0369a1', '#ff3df2': '#a21caf', '#c6ff00': '#4d7c0f', '#ffb800': '#b45309' };
 
+        // Motor de proyección 3D alrededor del eje vertical Y (yaw = giro axial, tilt = inclinación)
+        const createProj3D = (cx, cy, yawDeg, tiltDeg) => {
+            const yR = yawDeg * DEG, tR = tiltDeg * DEG;
+            const cyaw = Math.cos(yR), syaw = Math.sin(yR);
+            const ctilt = Math.cos(tR), stilt = Math.sin(tR);
+            return {
+                // Convierte (x, y_arriba, z_profundidad) a coordenadas de pantalla [sx, sy, depth]
+                p: (x, y, z) => {
+                    const x1 = x * cyaw + z * syaw;
+                    const z1 = -x * syaw + z * cyaw;
+                    const sy = cy - y * ctilt + z1 * stilt;
+                    const depth = y * stilt + z1 * ctilt;
+                    return [cx + x1, sy, depth];
+                },
+                ryFactor: Math.max(0.14, Math.abs(stilt)),
+                yawDeg,
+                tiltDeg
+            };
+        };
+
+        // Genera un camino SVG suave de puntos 3D proyectados
+        const polyPath = (pts, close = false) => {
+            if (!pts.length) return '';
+            return pts.map((q, i) => `${i === 0 ? 'M' : 'L'} ${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' ') + (close ? ' Z' : '');
+        };
+
+        // Hook de arrastre interactivo 3D con mouse / touch
+        const useOrbit3D = (initYaw = -28, initTilt = 19) => {
+            const [rot, setRot] = useState({ yaw: initYaw, tilt: initTilt });
+            const drag = useRef(null);
+            const onPointerDown = (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: rot.yaw, tilt: rot.tilt };
+            };
+            const onPointerMove = (e) => {
+                if (!drag.current || drag.current.id !== e.pointerId) return;
+                const dx = e.clientX - drag.current.x;
+                const dy = e.clientY - drag.current.y;
+                setRot({
+                    yaw: drag.current.yaw + dx * 0.65,
+                    tilt: Math.max(6, Math.min(48, drag.current.tilt + dy * 0.28))
+                });
+            };
+            const onPointerUp = (e) => {
+                if (!drag.current || drag.current.id !== e.pointerId) return;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                drag.current = null;
+            };
+            const resetRot = useCallback(() => setRot({ yaw: initYaw, tilt: initTilt }), [initYaw, initTilt]);
+            const isMoved = Math.abs(rot.yaw - initYaw) > 0.5 || Math.abs(rot.tilt - initTilt) > 0.5;
+            return { rot, setRot, resetRot, isMoved, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
+        };
+
         const useAnim = (ms) => {
             const [t, setT] = useState(null); const raf = useRef(null);
             useEffect(() => () => cancelAnimationFrame(raf.current), []);
@@ -819,9 +763,11 @@
             return [t, play, stop];
         };
 
-        const GeoBox = ({ w, h, children, label }) => (
-            <div className="viz-box relative" style={{ '--ar': `${w} / ${h}` }}>
-                <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 w-full h-full" role="img" aria-label={label}>
+        const GeoBox = ({ w, h, children, label, orbit }) => (
+            <div className="viz-box relative select-none" style={{ '--ar': `${w} / ${h}` }}>
+                <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet"
+                    className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
+                    role="img" aria-label={label} {...(orbit ? orbit.bind : {})}>
                     <defs>
                         <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
                         <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
@@ -835,6 +781,16 @@
                     <rect x="2" y="2" width={w - 4} height={h - 4} rx="22" fill="#fbf7ff" stroke="#ede9fe" strokeWidth="3" />
                     {children}
                 </svg>
+                {orbit && (
+                    <div className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-white/90 border border-indigo-200 text-indigo-900 font-black text-[11px] sm:text-xs shadow-sm">
+                            🖱️ Arrastra para rotar 360° en 3D
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-900/85 text-cyan-300 font-black text-[11px] tabular-nums">
+                            {((Math.round(orbit.rot.yaw) % 360) + 360) % 360}°
+                        </span>
+                    </div>
+                )}
             </div>
         );
         const Lbl = ({ x, y, children, color = NEON.ink, size = 20, anchor = 'middle', className = '' }) => (
@@ -881,7 +837,7 @@
         };
 
         // ---------- Contenedor común de cada escena ----------
-        const GeoScene = ({ ex, step, say, title, w = 560, h = 340, render, anim, chips }) => {
+        const GeoScene = ({ ex, step, say, title, w = 560, h = 340, render, anim, chips, orbit, extraControls }) => {
             const [aux, setAux] = useState(true);
             const [open, setOpen] = useState(false);
             const [t, play, stop] = useAnim(anim ? (anim.ms || 2400) : 1000);
@@ -895,13 +851,15 @@
                         <SceneTitle color={ink}>{title}</SceneTitle>
                         <span className="text-[11px] sm:text-xs font-black text-slate-500">{fin ? '✨ Área total resuelta' : `Paso ${step + 1} de ${ex.steps.length}`}</span>
                     </div>
-                    <GeoBox w={w} h={h} label={`Figura del ejercicio ${ex.letter}`}>{render({ step, aux, e, fin })}</GeoBox>
+                    <GeoBox w={w} h={h} label={`Figura 3D del ejercicio ${ex.letter}`} orbit={orbit}>{render({ step, aux, e, fin, orbit })}</GeoBox>
                     <div className="flex flex-wrap gap-1.5 items-stretch">
                         {chips.map((c, i) => <Stat key={i} label={c.l} color={c.c} className={c.on ? 'animate-popIn' : 'opacity-70'} value={c.on ? <span className="m-inline"><Tex tex={c.v} /></span> : '?'} />)}
                         <div className="flex flex-wrap gap-1.5 items-center">
                             <BigBtn kind="cool" small onClick={() => { sfx('pop'); setAux(a => !a); }}>📐 {aux ? 'Ocultar trazos' : 'Ver trazos'}</BigBtn>
+                            {extraControls}
                             {anim && <BigBtn kind="hot" small onClick={() => { sfx('swoosh'); play(); say(anim.say); }}>▶ {anim.label}</BigBtn>}
                             {t !== null && <BigBtn kind="light" small onClick={() => { sfx('pop-reverse'); stop(); }}>↺ Volver</BigBtn>}
+                            {orbit && orbit.isMoved && <BigBtn kind="light" small onClick={() => { sfx('pop-reverse'); orbit.resetRot(); }}>🧭 Centrar 3D</BigBtn>}
                             <BigBtn kind={open ? 'violet' : 'lime'} small onClick={() => { sfx('pop'); setOpen(o => !o); }}>🎯 Reto</BigBtn>
                         </div>
                     </div>
@@ -912,64 +870,93 @@
         const ansTex = (ex) => R`${ex.ans.k}\pi\ \text{u}^2`;
 
         // =========================================================================
-        // ESCENA 1 (a): CONO DE REVOLUCIÓN (r = 3, h = 4, g = 5)
+        // ESCENA 1 (a): CONO DE REVOLUCIÓN 3D ROTABLE (r = 3, h = 4, g = 5)
         // =========================================================================
         const SceneCone = ({ ex, step, say }) => {
-            const cx = 195, cy = 268, rx = 86, ry = 28, topY = 58;
-            const V = [cx, topY], L = [cx - rx, cy], Rpt = [cx + rx, cy], O = [cx, cy];
+            const orbit = useOrbit3D(0, 18);
             const render = ({ step, aux, e, fin }) => {
-                const shiftX = e === null ? 0 : -55 * e;
+                const shiftX = e === null ? 0 : -65 * e;
+                const proj = createProj3D(280 + shiftX, 240, orbit.rot.yaw, orbit.rot.tilt);
+                const r3d = 95, h3d = 175;
+                const O = proj.p(0, 0, 0);
+                const V = proj.p(0, h3d, 0);
+                // Puntos del radio y generatriz rotando con el cono alrededor del eje Y
+                const RadPt = proj.p(-r3d, 0, 0);
+                const GenPt = proj.p(r3d, 0, 0);
+
+                // Puntos del círculo base (72 segmentos)
+                const basePts = Array.from({ length: 72 }, (_, i) => {
+                    const a = (i / 72) * Math.PI * 2;
+                    return proj.p(r3d * Math.cos(a), 0, r3d * Math.sin(a));
+                });
+
+                // Silueta aparente del cono desde la vista actual (tangentes desde V al disco base)
+                const ry = r3d * proj.ryFactor;
+                const dy = O[1] - V[1];
+                const sinAlpha = Math.min(0.95, ry / Math.max(1, dy));
+                const cosAlpha = Math.sqrt(1 - sinAlpha * sinAlpha);
+                const tL = [O[0] - r3d * cosAlpha, O[1] - ry * sinAlpha];
+                const tR = [O[0] + r3d * cosAlpha, O[1] - ry * sinAlpha];
+
+                // Meridianos rotatorios para percibir claramente el giro 3D
+                const meridians = [0, 60, 120, 180, 240, 300].map(deg => proj.p(r3d * Math.cos(deg * DEG), 0, r3d * Math.sin(deg * DEG)));
+
                 return (
                     <g>
-                        {/* Cono 3D en perspectiva */}
-                        <g transform={`translate(${shiftX} 0)`}>
-                            {/* Manto lateral del cono */}
-                            <path d={`M ${V[0]} ${V[1]} L ${L[0]} ${L[1]} A ${rx} ${ry} 0 0 0 ${Rpt[0]} ${Rpt[1]} Z`}
-                                fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.65}
-                                stroke="#059669" strokeWidth={3.5} strokeLinejoin="round"
-                                filter={fin ? 'url(#glow)' : undefined} className={fin ? 'glow-pulse' : ''} />
-                            {/* Base elíptica completa */}
-                            <ellipse cx={cx} cy={cy} rx={rx} ry={ry}
-                                fill={fin ? 'url(#gYel)' : 'url(#gEm)'} fillOpacity={0.75}
-                                stroke="#059669" strokeWidth={3.5} />
-                            {/* Arco trasero punteado de la base */}
-                            <path d={`M ${L[0]} ${L[1]} A ${rx} ${ry} 0 0 1 ${Rpt[0]} ${Rpt[1]}`}
-                                fill="none" stroke="#047857" strokeWidth={2.5} strokeDasharray="6 5" />
+                        {/* Eje vertical de revolución */}
+                        <Seg a={proj.p(0, -25, 0)} b={proj.p(0, h3d + 28, 0)} color="#94a3b8" w={2} dash="5 5" />
 
-                            {/* Trazos internos: altura h = 4 y radio r = 3 */}
-                            {aux && (
-                                <g className="geo-in">
-                                    <Seg a={V} b={O} color={NEON.mag} w={4} />
-                                    <Seg a={O} b={L} color={NEON.mag} w={4.5} />
-                                    <RightMark v={O} a0={90} a1={180} s={14} />
-                                    <Lbl x={cx + 14} y={(topY + cy) / 2} anchor="start" color={NEON.mag} size={19}>h = 4</Lbl>
-                                    <Lbl x={cx - rx / 2} y={cy + 16} color={NEON.mag} size={19}>r = 3</Lbl>
-                                </g>
-                            )}
+                        {/* Manto lateral del cono */}
+                        <path d={`M ${V[0]} ${V[1]} L ${tL[0]} ${tL[1]} A ${r3d} ${ry} 0 1 0 ${tR[0]} ${tR[1]} Z`}
+                            fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.65}
+                            stroke="#059669" strokeWidth={3.5} strokeLinejoin="round"
+                            filter={fin ? 'url(#glow)' : undefined} className={fin ? 'glow-pulse' : ''} />
 
-                            {/* Generatriz g = 5 */}
-                            <Seg a={V} b={Rpt} color={step >= 1 ? NEON.cor : '#059669'} w={step >= 1 ? 5 : 3.5} />
-                            <Lbl x={cx + rx / 2 + 28} y={(topY + cy) / 2 - 6} anchor="start" color="#065f46" size={20}>g = 5 u</Lbl>
+                        {/* Base elíptica 3D */}
+                        <path d={polyPath(basePts, true)}
+                            fill={fin ? 'url(#gYel)' : 'url(#gEm)'} fillOpacity={0.72}
+                            stroke="#059669" strokeWidth={3} />
 
-                            <Dot x={V[0]} y={V[1]} color="#059669" />
-                            <Dot x={O[0]} y={O[1]} color={NEON.mag} />
-                            {fin && e === null && <Badge x={cx} y={topY - 24} size={20}>A_T = 24π u²</Badge>}
-                        </g>
+                        {/* Meridianos de referencia que giran con el sólido */}
+                        {meridians.map((mp, idx) => (
+                            <Seg key={idx} a={V} b={mp} color="#047857" w={1.4} dash={mp[2] < 0 ? '4 5' : undefined} />
+                        ))}
+
+                        {/* Trazos internos: altura h = 4 y radio r = 3 */}
+                        {aux && (
+                            <g>
+                                <Seg a={V} b={O} color={NEON.mag} w={4.5} />
+                                <Seg a={O} b={RadPt} color={NEON.mag} w={4.5} />
+                                <RightMark v={O} a0={90} a1={RadPt[0] < O[0] ? 180 : 0} s={14} />
+                                <Lbl x={O[0] + 14} y={(V[1] + O[1]) / 2} anchor="start" color={NEON.mag} size={19}>h = 4</Lbl>
+                                <Lbl x={(O[0] + RadPt[0]) / 2} y={(O[1] + RadPt[1]) / 2 + 16} color={NEON.mag} size={19}>r = 3</Lbl>
+                            </g>
+                        )}
+
+                        {/* Generatriz g = 5 rotando en 3D */}
+                        <Seg a={V} b={GenPt} color={step >= 1 ? NEON.cor : '#059669'} w={step >= 1 ? 5 : 3.5} />
+                        <Lbl x={(V[0] + GenPt[0]) / 2 + (GenPt[0] >= O[0] ? 24 : -24)} y={(V[1] + GenPt[1]) / 2 - 6}
+                            anchor={GenPt[0] >= O[0] ? 'start' : 'end'} color="#065f46" size={20}>g = 5 u</Lbl>
+
+                        <Dot x={V[0]} y={V[1]} color="#059669" />
+                        <Dot x={O[0]} y={O[1]} color={NEON.mag} />
+                        <Dot x={RadPt[0]} y={RadPt[1]} color={NEON.mag} r={4} />
+                        <Dot x={GenPt[0]} y={GenPt[1]} color={NEON.cor} r={4} />
+
+                        {fin && e === null && <Badge x={V[0]} y={V[1] - 32} size={20}>A_T = 24π u²</Badge>}
 
                         {/* Desarrollo plano desplegado al animar */}
                         {e !== null && (
-                            <g opacity={e} transform={`translate(${415 - (1 - e) * 35} 145) scale(${0.7 + 0.3 * e})`}>
-                                {/* Sector circular lateral (ángulo = 360 * 3 / 5 = 216°) */}
-                                <path d={sectorD(0, -10, 118, 162, 378)} fill="url(#gCyan)" stroke="#0284c7" strokeWidth={3.5} />
-                                <Lbl x={0} y={-55} color="#0369a1" size={16}>Área lateral</Lbl>
-                                <Lbl x={0} y={-34} color="#0369a1" size={17}>πrg = 15π</Lbl>
-                                <Lbl x={75} y={35} color={NEON.cor} size={16}>g = 5</Lbl>
-                                {/* Círculo base debajo */}
-                                <circle cx={0} cy={126} r={52} fill="url(#gYel)" stroke="#d97706" strokeWidth={3.5} />
-                                <Seg a={[0, 126]} b={[52, 126]} color={NEON.mag} w={3} />
-                                <Lbl x={26} y={114} color={NEON.mag} size={15}>r = 3</Lbl>
-                                <Lbl x={0} y={146} color="#b45309" size={16}>Base = 9π</Lbl>
-                                <Lbl x={0} y={-118} color="#be185d" size={18}>15π + 9π = 24π u²</Lbl>
+                            <g opacity={e} transform={`translate(${435 - (1 - e) * 35} 150) scale(${0.7 + 0.3 * e})`}>
+                                <path d={sectorD(0, -10, 112, 162, 378)} fill="url(#gCyan)" stroke="#0284c7" strokeWidth={3.5} />
+                                <Lbl x={0} y={-52} color="#0369a1" size={16}>Área lateral</Lbl>
+                                <Lbl x={0} y={-32} color="#0369a1" size={17}>πrg = 15π</Lbl>
+                                <Lbl x={72} y={35} color={NEON.cor} size={16}>g = 5</Lbl>
+                                <circle cx={0} cy={120} r={48} fill="url(#gYel)" stroke="#d97706" strokeWidth={3.5} />
+                                <Seg a={[0, 120]} b={[48, 120]} color={NEON.mag} w={3} />
+                                <Lbl x={24} y={108} color={NEON.mag} size={15}>r = 3</Lbl>
+                                <Lbl x={0} y={140} color="#b45309" size={16}>Base = 9π</Lbl>
+                                <Lbl x={0} y={-114} color="#be185d" size={18}>15π + 9π = 24π u²</Lbl>
                             </g>
                         )}
                     </g>
@@ -981,66 +968,125 @@
                 { l: 'Generatriz', v: R`g = 5\text{ u}`, c: '#ff6b4a', on: true },
                 { l: 'Área Total', v: ansTex(ex), c: '#059669', on: step >= ex.steps.length - 1 }
             ];
-            return <GeoScene ex={ex} step={step} say={say} title="a. Cono de revolución · desarrollo de su superficie" render={render} chips={chips}
+            return <GeoScene ex={ex} step={step} say={say} orbit={orbit} title="a. Cono de revolución · arrastra para rotarlo en 3D" render={render} chips={chips}
                 anim={{ label: 'Desplegar superficie', ms: 2400, say: R`Al abrir el cono obtenemos un **sector circular** de radio $g=5$ ($A_L = \pi r g = 15\pi$) y su **círculo base** de radio $r=3$ ($A_B = \pi r^2 = 9\pi$).` }} />;
         };
 
         // =========================================================================
-        // ESCENA 2 (b): CILINDRO DE REVOLUCIÓN (Rectángulo r = 8, h = 10 girando 360°)
+        // ESCENA 2 (b): CILINDRO DE REVOLUCIÓN INTERACTIVO (Arrastra para girar 360° o rotar 3D)
         // =========================================================================
         const SceneCylinder = ({ ex, step, say }) => {
-            const axisX = 280, topY = 72, botY = 272, rectW = 115, ry = 26;
+            const orbit = useOrbit3D(0, 18);
+            const [sweepDeg, setSweepDeg] = useState(0);
+            const [mode, setMode] = useState('sweep'); // 'sweep' = generar por rotación, 'spin' = rotar cilindro completo
+
             const render = ({ step, aux, e, fin }) => {
-                // Si está en el paso final o animando, mostramos el cilindro en revolución
-                const rev = e !== null ? e : (fin ? 1 : 0);
-                const curRx = rectW * rev;
+                // Ángulo de barrido controlado por el usuario (o por la animación / paso final)
+                const activeSweep = e !== null ? Math.round(360 * e) : (fin && sweepDeg === 0 ? 360 : sweepDeg);
+                const effectiveYaw = mode === 'spin' ? orbit.rot.yaw : 0;
+                const proj = createProj3D(280, 175, effectiveYaw, orbit.rot.tilt);
+
+                const r3d = 112, hHalf = 92;
+                const topO = proj.p(0, hHalf, 0);
+                const botO = proj.p(0, -hHalf, 0);
+                const ry = r3d * proj.ryFactor;
+
+                // Cuando el usuario arrastra en modo 'sweep', el arrastre horizontal controla directamente los grados de revolución (0° a 360°)
+                const sweepAngle = mode === 'sweep'
+                    ? Math.max(0, Math.min(360, activeSweep + Math.round(orbit.rot.yaw * 1.4)))
+                    : 360;
+
+                const segs = Math.max(2, Math.ceil((sweepAngle / 360) * 64));
+                const topArc = [], botArc = [];
+                for (let i = 0; i <= segs; i++) {
+                    // Empieza en la izquierda (180°) y barre en sentido antihorario
+                    const a = (180 - (i / segs) * sweepAngle) * DEG;
+                    topArc.push(proj.p(r3d * Math.cos(a), hHalf, r3d * Math.sin(a)));
+                    botArc.push(proj.p(r3d * Math.cos(a), -hHalf, r3d * Math.sin(a)));
+                }
+
+                // Rectángulo generador inicial (izquierda) y rectángulo móvil actual
+                const rectInitTop = proj.p(-r3d, hHalf, 0);
+                const rectInitBot = proj.p(-r3d, -hHalf, 0);
+                const curRad = (180 - sweepAngle) * DEG;
+                const rectCurTop = proj.p(r3d * Math.cos(curRad), hHalf, r3d * Math.sin(curRad));
+                const rectCurBot = proj.p(r3d * Math.cos(curRad), -hHalf, r3d * Math.sin(curRad));
+
+                // Meridianos en modo cilindro completo
+                const meridians = [0, 45, 90, 135, 180, 225, 270, 315].map(deg => ({
+                    t: proj.p(r3d * Math.cos(deg * DEG), hHalf, r3d * Math.sin(deg * DEG)),
+                    b: proj.p(r3d * Math.cos(deg * DEG), -hHalf, r3d * Math.sin(deg * DEG))
+                }));
 
                 return (
                     <g>
                         {/* Eje de rotación vertical */}
-                        <Seg a={[axisX, 34]} b={[axisX, 308]} color="#059669" w={3.5} dash={rev > 0 ? '6 5' : undefined} />
+                        <Seg a={proj.p(0, -hHalf - 34, 0)} b={proj.p(0, hHalf + 42, 0)} color="#059669" w={3.5} dash={sweepAngle > 0 ? '6 5' : undefined} />
                         {/* Flecha superior de giro 360° */}
-                        <path d={`M ${axisX - 24} 42 A 24 10 0 1 0 ${axisX + 24} 42`} fill="none" stroke="#059669" strokeWidth={3} />
-                        <polygon points={`${axisX + 24},42 ${axisX + 16},37 ${axisX + 18},47`} fill="#059669" />
-                        <Lbl x={axisX + 56} y={40} color="#065f46" size={19}>360°</Lbl>
+                        <path d={`M ${topO[0] - 24} ${topO[1] - 32} A 24 10 0 1 0 ${topO[0] + 24} ${topO[1] - 32}`} fill="none" stroke="#059669" strokeWidth={3} />
+                        <polygon points={`${topO[0] + 24},${topO[1] - 32} ${topO[0] + 16},${topO[1] - 37} ${topO[0] + 18},${topO[1] - 27}`} fill="#059669" />
+                        <Lbl x={topO[0] + 62} y={topO[1] - 34} color="#065f46" size={18}>
+                            {sweepAngle < 360 ? `Giro: ${sweepAngle}°` : '360°'}
+                        </Lbl>
 
-                        {/* Cilindro generado por la rotación */}
-                        {rev > 0.02 && (
+                        {/* Volumen barrido del cilindro */}
+                        {sweepAngle > 2 && (
                             <g>
-                                {/* Cuerpo cilíndrico */}
-                                <path d={`M ${axisX - curRx} ${topY} L ${axisX - curRx} ${botY} A ${curRx} ${ry} 0 0 0 ${axisX + curRx} ${botY} L ${axisX + curRx} ${topY} Z`}
-                                    fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.55 * rev}
-                                    stroke="#0284c7" strokeWidth={3} filter={fin ? 'url(#glow)' : undefined} />
-                                {/* Tapa inferior */}
-                                <ellipse cx={axisX} cy={botY} rx={curRx} ry={ry}
-                                    fill="url(#gEm)" fillOpacity={0.65 * rev} stroke="#059669" strokeWidth={3} />
-                                {/* Tapa superior */}
-                                <ellipse cx={axisX} cy={topY} rx={curRx} ry={ry}
-                                    fill="url(#gYel)" fillOpacity={0.85 * rev} stroke="#059669" strokeWidth={3} />
+                                {sweepAngle >= 359 ? (
+                                    <>
+                                        {/* Cilindro completo 3D */}
+                                        <path d={`M ${topO[0] - r3d} ${topO[1]} L ${botO[0] - r3d} ${botO[1]} A ${r3d} ${ry} 0 0 0 ${botO[0] + r3d} ${botO[1]} L ${topO[0] + r3d} ${topO[1]} Z`}
+                                            fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.6}
+                                            stroke="#0284c7" strokeWidth={3.5} filter={fin ? 'url(#glow)' : undefined} />
+                                        {meridians.map((m, idx) => (
+                                            <Seg key={idx} a={m.t} b={m.b} color="#0369a1" w={1.4} dash={m.t[2] < 0 ? '4 5' : undefined} />
+                                        ))}
+                                        <ellipse cx={botO[0]} cy={botO[1]} rx={r3d} ry={ry}
+                                            fill="url(#gEm)" fillOpacity={0.65} stroke="#059669" strokeWidth={3} />
+                                        <ellipse cx={topO[0]} cy={topO[1]} rx={r3d} ry={ry}
+                                            fill="url(#gYel)" fillOpacity={0.85} stroke="#059669" strokeWidth={3} />
+                                    </>
+                                ) : (
+                                    <>
+                                        {/* Sector cilíndrico parcial mientras el usuario arrastra */}
+                                        <path d={`${polyPath(topArc)} L ${botArc[botArc.length - 1][0]} ${botArc[botArc.length - 1][1]} ${[...botArc].reverse().map(q => `L ${q[0]} ${q[1]}`).join(' ')} Z`}
+                                            fill="url(#gCyan)" fillOpacity={0.62} stroke="#0284c7" strokeWidth={3} />
+                                        <path d={`M ${topO[0]} ${topO[1]} ${topArc.map(q => `L ${q[0]} ${q[1]}`).join(' ')} Z`}
+                                            fill="url(#gYel)" fillOpacity={0.85} stroke="#059669" strokeWidth={2.5} />
+                                        <path d={`M ${botO[0]} ${botO[1]} ${botArc.map(q => `L ${q[0]} ${q[1]}`).join(' ')} Z`}
+                                            fill="url(#gEm)" fillOpacity={0.7} stroke="#059669" strokeWidth={2.5} />
+                                    </>
+                                )}
                             </g>
                         )}
 
-                        {/* Rectángulo generador izquierdo */}
-                        <rect x={axisX - rectW} y={topY} width={rectW} height={botY - topY}
-                            fill={rev === 0 ? 'url(#gLime)' : '#ffffff'} fillOpacity={rev === 0 ? 0.55 : 0.25}
-                            stroke="#059669" strokeWidth={4} />
+                        {/* Rectángulo generador fijo en el plano inicial */}
+                        <polygon points={`${topO} ${rectInitTop} ${rectInitBot} ${botO}`}
+                            fill={sweepAngle === 0 ? 'url(#gLime)' : '#ffffff'} fillOpacity={sweepAngle === 0 ? 0.6 : 0.3}
+                            stroke="#059669" strokeWidth={4} strokeLinejoin="round" />
 
-                        {/* Marca de ángulo recto en el rectángulo */}
-                        {aux && <RightMark v={[axisX, botY]} a0={90} a1={180} s={15} />}
+                        {/* Rectángulo móvil que barre el volumen al arrastrar */}
+                        {sweepAngle > 0 && sweepAngle < 360 && (
+                            <polygon points={`${topO} ${rectCurTop} ${rectCurBot} ${botO}`}
+                                fill="url(#gMag)" fillOpacity={0.55}
+                                stroke={NEON.mag} strokeWidth={4} strokeLinejoin="round" />
+                        )}
+
+                        {aux && <RightMark v={botO} a0={90} a1={180} s={15} />}
 
                         {/* Etiquetas de dimensiones */}
-                        <Lbl x={axisX - rectW - 22} y={(topY + botY) / 2} color="#1e1b4b" size={21}>10</Lbl>
-                        <Lbl x={axisX - rectW / 2} y={botY + 24} color="#1e1b4b" size={21}>8</Lbl>
+                        <Lbl x={rectInitTop[0] - 20} y={(rectInitTop[1] + rectInitBot[1]) / 2} color="#1e1b4b" size={21}>10</Lbl>
+                        <Lbl x={(botO[0] + rectInitBot[0]) / 2} y={botO[1] + 22} color="#1e1b4b" size={21}>8</Lbl>
 
                         {aux && step >= 1 && (
-                            <g className="geo-in">
-                                <Seg a={[axisX, topY]} b={[axisX - rectW, topY]} color={NEON.mag} w={4.5} />
-                                <Lbl x={axisX - rectW / 2} y={topY - 18} color={NEON.mag} size={18}>r = 8 u</Lbl>
-                                <Lbl x={axisX + (rev > 0.5 ? curRx + 24 : 24)} y={(topY + botY) / 2} anchor="start" color={NEON.vio} size={18}>h = 10 u</Lbl>
+                            <g>
+                                <Seg a={topO} b={rectCurTop} color={NEON.mag} w={4.5} />
+                                <Lbl x={(topO[0] + rectCurTop[0]) / 2} y={(topO[1] + rectCurTop[1]) / 2 - 16} color={NEON.mag} size={18}>r = 8 u</Lbl>
+                                <Lbl x={topO[0] + (sweepAngle > 120 ? r3d + 22 : 22)} y={(topO[1] + botO[1]) / 2} anchor="start" color={NEON.vio} size={18}>h = 10 u</Lbl>
                             </g>
                         )}
 
-                        {fin && e === null && <Badge x={axisX + 145} y={115} size={20}>A_T = 288π u²</Badge>}
+                        {fin && e === null && <Badge x={topO[0] + 150} y={76} size={20}>A_T = 288π u²</Badge>}
                     </g>
                 );
             };
@@ -1050,50 +1096,91 @@
                 { l: 'Fórmula', v: R`2\pi r(r+h)`, c: '#0891b2', on: step >= 1 },
                 { l: 'Área Total', v: ansTex(ex), c: '#059669', on: step >= ex.steps.length - 1 }
             ];
-            return <GeoScene ex={ex} step={step} say={say} title="b. Cilindro de revolución · rotación de un rectángulo" render={render} chips={chips}
-                anim={{ label: 'Girar 360°', ms: 2400, say: R`Al rotar $360^\circ$ alrededor del eje, la base $8$ barre dos círculos de radio $r = 8\text{ u}$ y el lado $10$ genera la cara lateral de altura $h = 10\text{ u}$.` }} />;
+            const extraControls = (
+                <BigBtn kind="violet" small onClick={() => {
+                    sfx('pop');
+                    if (mode === 'sweep') { setMode('spin'); setSweepDeg(360); orbit.resetRot(); say(R`Ahora el **cilindro completo** está formado: arrastra con el mouse para rotarlo en 3D.`); }
+                    else { setMode('sweep'); setSweepDeg(0); orbit.resetRot(); say(R`Modo **generatriz**: arrastra horizontalmente sobre la figura para girar el rectángulo de $0^\circ$ a $360^\circ$.`); }
+                }}>
+                    {mode === 'sweep' ? '🥫 Ver cilindro 3D' : '📐 Barrer rectángulo'}
+                </BigBtn>
+            );
+            return <GeoScene ex={ex} step={step} say={say} orbit={orbit} extraControls={extraControls} title="b. Cilindro de revolución · arrastra para girar el rectángulo 360°" render={render} chips={chips}
+                anim={{ label: 'Animar 360°', ms: 2400, say: R`Al rotar $360^\circ$ alrededor del eje, la base $8$ barre dos círculos de radio $r = 8\text{ u}$ y el lado $10$ genera la cara lateral de altura $h = 10\text{ u}$.` }} />;
         };
 
         // =========================================================================
-        // ESCENA 3 (c): ESFERA (r = 9 u)
+        // ESCENA 3 (c): ESFERA 3D ROTABLE (r = 9 u)
         // =========================================================================
         const SceneSphere = ({ ex, step, say }) => {
-            const cx = 210, cy = 170, rp = 112;
-            const P = pt(cx, cy, rp, 34);
+            const orbit = useOrbit3D(-22, 20);
             const render = ({ step, aux, e, fin }) => {
-                const shiftX = e === null ? 0 : -65 * e;
+                const shiftX = e === null ? 0 : -68 * e;
+                const cx = 280 + shiftX, cy = 170, rp = 114;
+                const proj = createProj3D(cx, cy, orbit.rot.yaw, orbit.rot.tilt);
+
+                // Vector radio en 3D que gira con la esfera alrededor del eje vertical
+                const P = proj.p(rp * Math.cos(34 * DEG), rp * Math.sin(34 * DEG), 0);
+
+                // Ecuador horizontal 3D (dividido en frente y dorso según profundidad z)
+                const eqFront = [], eqBack = [];
+                for (let i = 0; i <= 72; i++) {
+                    const a = (i / 72) * Math.PI * 2;
+                    const q = proj.p(rp * Math.cos(a), 0, rp * Math.sin(a));
+                    if (q[2] >= 0) eqFront.push(q); else eqBack.push(q);
+                }
+
+                // Dos meridianos perpendiculares que giran con la esfera
+                const mer1 = Array.from({ length: 73 }, (_, i) => {
+                    const a = (i / 72) * Math.PI * 2;
+                    return proj.p(rp * Math.cos(a), rp * Math.sin(a), 0);
+                });
+                const mer2 = Array.from({ length: 73 }, (_, i) => {
+                    const a = (i / 72) * Math.PI * 2;
+                    return proj.p(0, rp * Math.sin(a), rp * Math.cos(a));
+                });
+
+                const north = proj.p(0, rp, 0);
+                const south = proj.p(0, -rp, 0);
+
                 return (
                     <g>
-                        {/* Esfera */}
-                        <g transform={`translate(${shiftX} 0)`}>
-                            <circle cx={cx} cy={cy} r={rp}
-                                fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.65}
-                                stroke="#059669" strokeWidth={4}
-                                filter={fin ? 'url(#glow)' : undefined} className={fin ? 'glow-pulse' : ''} />
+                        {/* Eje polar vertical */}
+                        <Seg a={proj.p(0, -rp - 24, 0)} b={proj.p(0, rp + 24, 0)} color="#94a3b8" w={2} dash="5 5" />
 
-                            {/* Ecuador en perspectiva (elipse inclinada) */}
-                            <g transform={`rotate(-22 ${cx} ${cy})`}>
-                                <path d={`M ${cx - rp} ${cy} A ${rp} 32 0 0 0 ${cx + rp} ${cy}`}
-                                    fill="none" stroke="#059669" strokeWidth={3} />
-                                <path d={`M ${cx - rp} ${cy} A ${rp} 32 0 0 1 ${cx + rp} ${cy}`}
-                                    fill="none" stroke="#059669" strokeWidth={2.5} strokeDasharray="6 5" />
-                            </g>
+                        {/* Contorno esférico */}
+                        <circle cx={cx} cy={cy} r={rp}
+                            fill={fin ? 'url(#gMag)' : 'url(#gCyan)'} fillOpacity={fin ? 0.85 : 0.65}
+                            stroke="#059669" strokeWidth={4}
+                            filter={fin ? 'url(#glow)' : undefined} className={fin ? 'glow-pulse' : ''} />
 
-                            {/* Vector radio r = 9 u */}
-                            <Seg a={[cx, cy]} b={P} color={NEON.mag} w={4.5} />
-                            <polygon points={`${P[0]},${P[1]} ${P[0] - 13},${P[1] + 2} ${P[0] - 7},${P[1] + 12}`} fill={NEON.mag} />
-                            <Dot x={cx} y={cy} color={NEON.mag} r={6} />
-                            <Lbl x={(cx + P[0]) / 2 - 12} y={(cy + P[1]) / 2 - 16} color="#1e1b4b" size={20}>9 u</Lbl>
+                        {/* Meridianos 3D que giran al arrastrar */}
+                        <path d={polyPath(mer1)} fill="none" stroke="#047857" strokeWidth={1.6} strokeOpacity={0.45} />
+                        <path d={polyPath(mer2)} fill="none" stroke="#047857" strokeWidth={1.6} strokeOpacity={0.45} />
 
-                            {aux && step >= 1 && (
-                                <Lbl x={cx} y={cy + rp + 24} color={NEON.mag} size={18} className="geo-in">r = 9 u</Lbl>
-                            )}
-                            {fin && e === null && <Badge x={cx} y={cy - rp - 22} size={20}>A_T = 324π u²</Badge>}
-                        </g>
+                        {/* Ecuador 3D: parte trasera punteada y parte frontal sólida */}
+                        <ellipse cx={cx} cy={cy} rx={rp} ry={rp * proj.ryFactor}
+                            fill="none" stroke="#059669" strokeWidth={2.5} strokeDasharray="6 5" opacity={0.55} />
+                        <path d={`M ${cx - rp} ${cy} A ${rp} ${rp * proj.ryFactor} 0 0 0 ${cx + rp} ${cy}`}
+                            fill="none" stroke="#059669" strokeWidth={3.2} />
+
+                        {/* Vector radio r = 9 u girando en 3D */}
+                        <Seg a={[cx, cy]} b={P} color={NEON.mag} w={4.5} />
+                        <Dot x={P[0]} y={P[1]} color={NEON.mag} r={5} />
+                        <Dot x={cx} y={cy} color={NEON.mag} r={6} />
+                        <Dot x={north[0]} y={north[1]} color="#059669" r={3.5} />
+                        <Dot x={south[0]} y={south[1]} color="#059669" r={3.5} />
+
+                        <Lbl x={(cx + P[0]) / 2 + (P[0] >= cx ? -10 : 10)} y={(cy + P[1]) / 2 - 16} color="#1e1b4b" size={20}>9 u</Lbl>
+
+                        {aux && step >= 1 && (
+                            <Lbl x={cx} y={cy + rp + 26} color={NEON.mag} size={18}>r = 9 u</Lbl>
+                        )}
+                        {fin && e === null && <Badge x={cx} y={cy - rp - 26} size={20}>A_T = 324π u²</Badge>}
 
                         {/* Comparación visual con 4 círculos máximos (Arquímedes: A_T = 4πr²) */}
                         {e !== null && (
-                            <g opacity={e} transform={`translate(${415 - (1 - e) * 30} 165)`}>
+                            <g opacity={e} transform={`translate(${435 - (1 - e) * 30} 165)`}>
                                 <Lbl x={0} y={-126} color="#be185d" size={17}>4 círculos máximos (4πr²)</Lbl>
                                 {[[-52, -55], [52, -55], [-52, 55], [52, 55]].map(([dx, dy], idx) => (
                                     <g key={idx} transform={`translate(${dx} ${dy})`}>
@@ -1114,61 +1201,117 @@
                 { l: 'Fórmula', v: R`4\pi r^2`, c: '#7c3aed', on: step >= 1 },
                 { l: 'Área Total', v: ansTex(ex), c: '#059669', on: step >= ex.steps.length - 1 }
             ];
-            return <GeoScene ex={ex} step={step} say={say} title="c. Esfera · superficie equivalente a 4 círculos máximos" render={render} chips={chips}
+            return <GeoScene ex={ex} step={step} say={say} orbit={orbit} title="c. Esfera · arrastra para rotarla alrededor de su eje" render={render} chips={chips}
                 anim={{ label: 'Comparar con 4 círculos', ms: 2400, say: R`El área de toda la esfera ($4\pi r^2$) cubre exactamente **4 círculos** de su mismo radio $r = 9\text{ u}$: $4 \times 81\pi = 324\pi\ \text{u}^2$.` }} />;
         };
 
         // =========================================================================
-        // ESCENA 4 (d): CONO GENERADO POR TRIÁNGULO RECTÁNGULO (r = 15, g = 25)
+        // ESCENA 4 (d): CONO GENERADO POR TRIÁNGULO RECTÁNGULO INTERACTIVO (r = 15, g = 25)
         // =========================================================================
         const SceneTriCone = ({ ex, step, say }) => {
-            const axisX = 280, topY = 66, botY = 266, triW = 135, ry = 28;
-            const V = [axisX, topY], O = [axisX, botY], L = [axisX - triW, botY];
+            const orbit = useOrbit3D(0, 18);
+            const [sweepDeg, setSweepDeg] = useState(0);
+            const [mode, setMode] = useState('sweep'); // 'sweep' = generar cono arrastrando, 'spin' = rotar cono completo
+
             const render = ({ step, aux, e, fin }) => {
-                const rev = e !== null ? e : (fin ? 1 : 0);
-                const curRx = triW * rev;
+                const activeSweep = e !== null ? Math.round(360 * e) : (fin && sweepDeg === 0 ? 360 : sweepDeg);
+                const effectiveYaw = mode === 'spin' ? orbit.rot.yaw : 0;
+                const proj = createProj3D(280, 244, effectiveYaw, orbit.rot.tilt);
+
+                const r3d = 128, h3d = 175;
+                const V = proj.p(0, h3d, 0);
+                const O = proj.p(0, 0, 0);
+                const ry = r3d * proj.ryFactor;
+
+                const sweepAngle = mode === 'sweep'
+                    ? Math.max(0, Math.min(360, activeSweep + Math.round(orbit.rot.yaw * 1.4)))
+                    : 360;
+
+                const segs = Math.max(2, Math.ceil((sweepAngle / 360) * 64));
+                const botArc = [];
+                for (let i = 0; i <= segs; i++) {
+                    const a = (180 - (i / segs) * sweepAngle) * DEG;
+                    botArc.push(proj.p(r3d * Math.cos(a), 0, r3d * Math.sin(a)));
+                }
+
+                const triInitL = proj.p(-r3d, 0, 0);
+                const curRad = (180 - sweepAngle) * DEG;
+                const triCurL = proj.p(r3d * Math.cos(curRad), 0, r3d * Math.sin(curRad));
+
+                // Silueta aparente del cono completo
+                const dy = O[1] - V[1];
+                const sinAlpha = Math.min(0.95, ry / Math.max(1, dy));
+                const cosAlpha = Math.sqrt(1 - sinAlpha * sinAlpha);
+                const tL = [O[0] - r3d * cosAlpha, O[1] - ry * sinAlpha];
+                const tR = [O[0] + r3d * cosAlpha, O[1] - ry * sinAlpha];
+
+                const meridians = [0, 60, 120, 180, 240, 300].map(deg => proj.p(r3d * Math.cos(deg * DEG), 0, r3d * Math.sin(deg * DEG)));
 
                 return (
                     <g>
                         {/* Eje vertical de rotación */}
-                        <Seg a={[axisX, 30]} b={[axisX, 308]} color="#059669" w={3.5} dash={rev > 0 ? '6 5' : undefined} />
+                        <Seg a={proj.p(0, -30, 0)} b={proj.p(0, h3d + 42, 0)} color="#059669" w={3.5} dash={sweepAngle > 0 ? '6 5' : undefined} />
                         {/* Flecha superior de giro 360° */}
-                        <path d={`M ${axisX - 24} 38 A 24 10 0 1 0 ${axisX + 24} 38`} fill="none" stroke="#059669" strokeWidth={3} />
-                        <polygon points={`${axisX + 24},38 ${axisX + 16},33 ${axisX + 18},43`} fill="#059669" />
-                        <Lbl x={axisX + 56} y={36} color="#065f46" size={19}>360°</Lbl>
+                        <path d={`M ${V[0] - 24} ${V[1] - 32} A 24 10 0 1 0 ${V[0] + 24} ${V[1] - 32}`} fill="none" stroke="#059669" strokeWidth={3} />
+                        <polygon points={`${V[0] + 24},${V[1] - 32} ${V[0] + 16},${V[1] - 37} ${V[0] + 18},${V[1] - 27}`} fill="#059669" />
+                        <Lbl x={V[0] + 62} y={V[1] - 34} color="#065f46" size={18}>
+                            {sweepAngle < 360 ? `Giro: ${sweepAngle}°` : '360°'}
+                        </Lbl>
 
-                        {/* Cono generado por la rotación */}
-                        {rev > 0.02 && (
+                        {/* Volumen barrido del cono */}
+                        {sweepAngle > 2 && (
                             <g>
-                                <path d={`M ${axisX} ${topY} L ${axisX - curRx} ${botY} A ${curRx} ${ry} 0 0 0 ${axisX + curRx} ${botY} Z`}
-                                    fill={fin ? 'url(#gMag)' : 'url(#gVio)'} fillOpacity={fin ? 0.85 : 0.6 * rev}
-                                    stroke="#7c3aed" strokeWidth={3.5} filter={fin ? 'url(#glow)' : undefined} />
-                                <ellipse cx={axisX} cy={botY} rx={curRx} ry={ry}
-                                    fill="url(#gYel)" fillOpacity={0.8 * rev} stroke="#059669" strokeWidth={3} />
+                                {sweepAngle >= 359 ? (
+                                    <>
+                                        <path d={`M ${V[0]} ${V[1]} L ${tL[0]} ${tL[1]} A ${r3d} ${ry} 0 1 0 ${tR[0]} ${tR[1]} Z`}
+                                            fill={fin ? 'url(#gMag)' : 'url(#gVio)'} fillOpacity={fin ? 0.85 : 0.62}
+                                            stroke="#7c3aed" strokeWidth={3.5} filter={fin ? 'url(#glow)' : undefined} />
+                                        {meridians.map((mp, idx) => (
+                                            <Seg key={idx} a={V} b={mp} color="#6d28d9" w={1.4} dash={mp[2] < 0 ? '4 5' : undefined} />
+                                        ))}
+                                        <ellipse cx={O[0]} cy={O[1]} rx={r3d} ry={ry}
+                                            fill="url(#gYel)" fillOpacity={0.82} stroke="#059669" strokeWidth={3} />
+                                    </>
+                                ) : (
+                                    <>
+                                        {/* Sector cónico parcial mientras el usuario arrastra */}
+                                        <path d={`M ${V[0]} ${V[1]} ${botArc.map(q => `L ${q[0]} ${q[1]}`).join(' ')} Z`}
+                                            fill="url(#gVio)" fillOpacity={0.62} stroke="#7c3aed" strokeWidth={3} />
+                                        <path d={`M ${O[0]} ${O[1]} ${botArc.map(q => `L ${q[0]} ${q[1]}`).join(' ')} Z`}
+                                            fill="url(#gYel)" fillOpacity={0.82} stroke="#059669" strokeWidth={2.5} />
+                                    </>
+                                )}
                             </g>
                         )}
 
-                        {/* Triángulo rectángulo generador */}
-                        <polygon points={`${V} ${O} ${L}`}
-                            fill={rev === 0 ? 'url(#gLime)' : '#ffffff'} fillOpacity={rev === 0 ? 0.6 : 0.25}
+                        {/* Triángulo rectángulo generador inicial */}
+                        <polygon points={`${V} ${O} ${triInitL}`}
+                            fill={sweepAngle === 0 ? 'url(#gLime)' : '#ffffff'} fillOpacity={sweepAngle === 0 ? 0.6 : 0.3}
                             stroke="#059669" strokeWidth={4} strokeLinejoin="round" />
 
-                        {/* Marca de ángulo recto */}
+                        {/* Triángulo móvil que barre el cono al arrastrar */}
+                        {sweepAngle > 0 && sweepAngle < 360 && (
+                            <polygon points={`${V} ${O} ${triCurL}`}
+                                fill="url(#gMag)" fillOpacity={0.55}
+                                stroke={NEON.mag} strokeWidth={4} strokeLinejoin="round" />
+                        )}
+
                         {aux && <RightMark v={O} a0={90} a1={180} s={15} />}
 
                         {/* Etiquetas del triángulo */}
-                        <Lbl x={axisX - triW / 2 - 26} y={(topY + botY) / 2 - 6} color="#1e1b4b" size={21}>25</Lbl>
-                        <Lbl x={axisX - triW / 2} y={botY + 24} color="#1e1b4b" size={21}>15</Lbl>
+                        <Lbl x={(V[0] + triInitL[0]) / 2 - 22} y={(V[1] + triInitL[1]) / 2 - 6} color="#1e1b4b" size={21}>25</Lbl>
+                        <Lbl x={(O[0] + triInitL[0]) / 2} y={O[1] + 22} color="#1e1b4b" size={21}>15</Lbl>
 
                         {aux && step >= 1 && (
-                            <g className="geo-in">
-                                <Seg a={O} b={L} color={NEON.mag} w={4.5} />
-                                <Lbl x={axisX - triW / 2} y={botY - 16} color={NEON.mag} size={18}>r = 15 u</Lbl>
-                                <Lbl x={axisX + (rev > 0.5 ? curRx / 2 + 28 : -triW / 2 - 26)} y={(topY + botY) / 2 + (rev > 0.5 ? 0 : 18)} anchor="start" color={NEON.cor} size={18}>g = 25 u</Lbl>
+                            <g>
+                                <Seg a={O} b={triCurL} color={NEON.mag} w={4.5} />
+                                <Lbl x={(O[0] + triCurL[0]) / 2} y={(O[1] + triCurL[1]) / 2 - 16} color={NEON.mag} size={18}>r = 15 u</Lbl>
+                                <Lbl x={(V[0] + triCurL[0]) / 2 + (triCurL[0] >= O[0] ? 24 : -24)} y={(V[1] + triCurL[1]) / 2 + 12}
+                                    anchor={triCurL[0] >= O[0] ? 'start' : 'end'} color={NEON.cor} size={18}>g = 25 u</Lbl>
                             </g>
                         )}
 
-                        {fin && e === null && <Badge x={axisX + 145} y={108} size={20}>A_T = 600π u²</Badge>}
+                        {fin && e === null && <Badge x={O[0] + 155} y={96} size={20}>A_T = 600π u²</Badge>}
                     </g>
                 );
             };
@@ -1178,8 +1321,17 @@
                 { l: 'Fórmula', v: R`\pi r(r+g)`, c: '#7c3aed', on: step >= 1 },
                 { l: 'Área Total', v: ansTex(ex), c: '#059669', on: step >= ex.steps.length - 1 }
             ];
-            return <GeoScene ex={ex} step={step} say={say} title="d. Cono por rotación · triángulo rectángulo girando 360°" render={render} chips={chips}
-                anim={{ label: 'Girar 360°', ms: 2400, say: R`Al girar $360^\circ$, el cateto base $15$ traza el **círculo base** ($r = 15\text{ u}$) y la hipotenusa $25$ describe el **manto del cono** ($g = 25\text{ u}$).` }} />;
+            const extraControls = (
+                <BigBtn kind="violet" small onClick={() => {
+                    sfx('pop');
+                    if (mode === 'sweep') { setMode('spin'); setSweepDeg(360); orbit.resetRot(); say(R`Ahora el **cono completo** está formado: arrastra con el mouse para rotarlo en 3D.`); }
+                    else { setMode('sweep'); setSweepDeg(0); orbit.resetRot(); say(R`Modo **generatriz**: arrastra horizontalmente sobre la figura para girar el triángulo de $0^\circ$ a $360^\circ$.`); }
+                }}>
+                    {mode === 'sweep' ? '🍦 Ver cono 3D' : '📐 Barrer triángulo'}
+                </BigBtn>
+            );
+            return <GeoScene ex={ex} step={step} say={say} orbit={orbit} extraControls={extraControls} title="d. Cono por rotación · arrastra para girar el triángulo 360°" render={render} chips={chips}
+                anim={{ label: 'Animar 360°', ms: 2400, say: R`Al girar $360^\circ$, el cateto base $15$ traza el **círculo base** ($r = 15\text{ u}$) y la hipotenusa $25$ describe el **manto del cono** ($g = 25\text{ u}$).` }} />;
         };
 
         const KIND = { cone: SceneCone, cyl: SceneCylinder, sphere: SceneSphere, triCone: SceneTriCone };
